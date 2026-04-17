@@ -1,0 +1,881 @@
+openapi: 3.0.3
+info:
+  title: OD System Backend API
+  version: 1.0.0
+  description: |
+    API documentation for the modular monolith backend.
+    All responses use the standard envelope.
+servers:
+  - url: http://localhost:5000
+    description: Local development
+security:
+  - bearerAuth: []
+tags:
+  - name: Health
+  - name: Auth
+  - name: Users
+  - name: Events
+  - name: Registrations
+  - name: Approvals
+  - name: Attendance
+  - name: Notifications
+paths:
+  /v1/health:
+    get:
+      tags: [Health]
+      summary: Health check
+      security: []
+      responses:
+        '200':
+          description: Service healthy
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessEnvelope'
+
+  /v1/auth/signup:
+    post:
+      tags: [Auth]
+      summary: Signup
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SignupRequest'
+      responses:
+        '201':
+          description: User created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthSignupResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /v1/auth/login:
+    post:
+      tags: [Auth]
+      summary: Login
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Login success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthLoginResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /v1/auth/me:
+    get:
+      tags: [Auth]
+      summary: Current user profile
+      description: Authenticated endpoint. Roles: student, teacher, admin.
+      responses:
+        '200':
+          description: Current user
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthMeResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /v1/users:
+    get:
+      tags: [Users]
+      summary: Users module placeholder
+      description: Current scaffold endpoint; returns not implemented.
+      security: []
+      responses:
+        '501':
+          $ref: '#/components/responses/NotImplemented'
+
+  /v1/events:
+    post:
+      tags: [Events]
+      summary: Create event
+      description: Roles: teacher/admin only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EventCreateRequest'
+      responses:
+        '201':
+          description: Event created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    get:
+      tags: [Events]
+      summary: List events
+      description: Roles: student, teacher, admin.
+      parameters:
+        - in: query
+          name: status
+          schema: { type: string, enum: [published, draft, cancelled] }
+        - in: query
+          name: date
+          schema: { type: string, format: date }
+        - in: query
+          name: search
+          schema: { type: string }
+      responses:
+        '200':
+          description: Events list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /v1/events/{id}:
+    get:
+      tags: [Events]
+      summary: Get event by id
+      description: Roles: student, teacher, admin.
+      parameters:
+        - $ref: '#/components/parameters/EventId'
+      responses:
+        '200':
+          description: Event details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    patch:
+      tags: [Events]
+      summary: Update event
+      description: Roles: teacher/admin and owner only.
+      parameters:
+        - $ref: '#/components/parameters/EventId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EventUpdateRequest'
+      responses:
+        '200':
+          description: Event updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    delete:
+      tags: [Events]
+      summary: Delete event
+      description: Roles: teacher/admin and owner only.
+      parameters:
+        - $ref: '#/components/parameters/EventId'
+      responses:
+        '200':
+          description: Event deleted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeleteResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /v1/events/{id}/cancel:
+    post:
+      tags: [Events]
+      summary: Cancel event
+      description: Roles: teacher/admin and owner only.
+      parameters:
+        - $ref: '#/components/parameters/EventId'
+      responses:
+        '200':
+          description: Event cancelled
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /v1/events/{eventId}/register:
+    post:
+      tags: [Registrations]
+      summary: Register current student for an event
+      description: Role: student only.
+      parameters:
+        - in: path
+          name: eventId
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '201':
+          description: Registration created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegistrationResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /v1/registrations/my:
+    get:
+      tags: [Registrations]
+      summary: List my registrations
+      description: Role: student only.
+      responses:
+        '200':
+          description: Registrations list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegistrationListResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /v1/registrations/{registrationId}/cancel:
+    patch:
+      tags: [Registrations]
+      summary: Cancel my registration
+      description: Role: student only.
+      parameters:
+        - $ref: '#/components/parameters/RegistrationId'
+      responses:
+        '200':
+          description: Registration cancelled
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegistrationResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /v1/registrations/{registrationId}:
+    delete:
+      tags: [Registrations]
+      summary: Delete my registration
+      description: Role: student only.
+      parameters:
+        - $ref: '#/components/parameters/RegistrationId'
+      responses:
+        '200':
+          description: Registration deleted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeleteResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /v1/approvals/pending:
+    get:
+      tags: [Approvals]
+      summary: List pending approvals
+      description: Roles: teacher/admin.
+      responses:
+        '200':
+          description: Pending approvals
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegistrationListResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /v1/approvals/{registrationId}/approve:
+    post:
+      tags: [Approvals]
+      summary: Approve registration
+      description: Roles: teacher/admin.
+      parameters:
+        - $ref: '#/components/parameters/RegistrationId'
+      responses:
+        '200':
+          description: Registration approved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegistrationResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /v1/approvals/{registrationId}/reject:
+    post:
+      tags: [Approvals]
+      summary: Reject registration
+      description: Roles: teacher/admin.
+      parameters:
+        - $ref: '#/components/parameters/RegistrationId'
+      responses:
+        '200':
+          description: Registration rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegistrationResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /v1/approvals/{registrationId}/not-attended:
+    post:
+      tags: [Approvals]
+      summary: Mark external registration as not attended
+      description: Roles: teacher/admin.
+      parameters:
+        - $ref: '#/components/parameters/RegistrationId'
+      responses:
+        '200':
+          description: Registration marked not attended
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegistrationResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /v1/approvals/{registrationId}/mark-attended-external:
+    post:
+      tags: [Approvals]
+      summary: Mark external registration as attended
+      description: Roles: teacher/admin.
+      parameters:
+        - $ref: '#/components/parameters/RegistrationId'
+      responses:
+        '200':
+          description: Registration marked attended
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegistrationResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /v1/attendance/scan-qr:
+    post:
+      tags: [Attendance]
+      summary: Mark attendance by structured QR payload
+      description: Roles: teacher/admin.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ScanQrRequest'
+      responses:
+        '200':
+          description: Attendance marked
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegistrationResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /v1/attendance/scan-code:
+    post:
+      tags: [Attendance]
+      summary: Mark attendance by 4-digit code
+      description: Roles: teacher/admin.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ScanCodeRequest'
+      responses:
+        '200':
+          description: Attendance marked
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegistrationResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /v1/notifications:
+    get:
+      tags: [Notifications]
+      summary: List my notifications
+      description: Roles: student, teacher, admin.
+      responses:
+        '200':
+          description: Notifications list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    delete:
+      tags: [Notifications]
+      summary: Delete all my notifications
+      description: Roles: student, teacher, admin.
+      responses:
+        '200':
+          description: Notifications cleared
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClearNotificationsResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /v1/notifications/read-all:
+    patch:
+      tags: [Notifications]
+      summary: Mark all notifications as read
+      description: Roles: student, teacher, admin.
+      responses:
+        '200':
+          description: Updated read status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReadAllNotificationsResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /v1/notifications/{notificationId}/read:
+    patch:
+      tags: [Notifications]
+      summary: Mark one notification as read
+      description: Roles: student, teacher, admin. Ownership enforced by recipient_id.
+      parameters:
+        - $ref: '#/components/parameters/NotificationId'
+      responses:
+        '200':
+          description: Notification updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /v1/notifications/{notificationId}:
+    delete:
+      tags: [Notifications]
+      summary: Delete one notification
+      description: Roles: student, teacher, admin. Ownership enforced by recipient_id.
+      parameters:
+        - $ref: '#/components/parameters/NotificationId'
+      responses:
+        '200':
+          description: Notification deleted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeleteResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    EventId:
+      in: path
+      name: id
+      required: true
+      schema: { type: string, format: uuid }
+    RegistrationId:
+      in: path
+      name: registrationId
+      required: true
+      schema: { type: string, format: uuid }
+    NotificationId:
+      in: path
+      name: notificationId
+      required: true
+      schema: { type: string, format: uuid }
+
+  responses:
+    BadRequest:
+      description: Bad request
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+    Unauthorized:
+      description: Unauthorized
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+    Forbidden:
+      description: Forbidden
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+    NotFound:
+      description: Not found
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+    Conflict:
+      description: Conflict
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+    NotImplemented:
+      description: Not implemented
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+    InternalError:
+      description: Internal server error
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+
+  schemas:
+    SuccessEnvelope:
+      type: object
+      required: [success, data, meta, requestId]
+      properties:
+        success: { type: boolean, example: true }
+        data: { type: object, additionalProperties: true }
+        meta: { type: object, additionalProperties: true }
+        requestId: { type: string, example: 7b38f4cf-8e1a-4c66-90b8-64fd45039300 }
+
+    ErrorEnvelope:
+      type: object
+      required: [success, error, requestId]
+      properties:
+        success: { type: boolean, example: false }
+        error:
+          type: object
+          required: [code, message, details]
+          properties:
+            code: { type: string, example: VALIDATION_ERROR }
+            message: { type: string, example: Invalid input }
+            details:
+              nullable: true
+        requestId: { type: string, nullable: true }
+
+    Role:
+      type: string
+      enum: [student, teacher, admin]
+
+    RegistrationStatus:
+      type: string
+      enum:
+        - Pending
+        - PendingProof
+        - ProofSubmitted
+        - Approved
+        - AttendanceProofSubmitted
+        - Attended
+        - NotAttended
+        - Rejected
+        - Cancelled
+
+    QrPayload:
+      type: object
+      required: [registrationId, eventId, attendanceCode]
+      properties:
+        registrationId: { type: string, format: uuid }
+        eventId: { type: string, format: uuid }
+        attendanceCode: { type: string, example: '1234' }
+
+    SignupRequest:
+      type: object
+      required: [email, password, role, full_name]
+      properties:
+        email: { type: string, format: email }
+        password: { type: string, minLength: 6 }
+        role: { $ref: '#/components/schemas/Role' }
+        full_name: { type: string }
+
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, format: email }
+        password: { type: string }
+
+    EventCreateRequest:
+      type: object
+      required: [title, date]
+      properties:
+        title: { type: string }
+        description: { type: string, nullable: true }
+        date: { type: string, format: date-time }
+        status:
+          type: string
+          enum: [published, draft, cancelled]
+          default: draft
+        external_id:
+          type: string
+          nullable: true
+          description: External system mapping key for this event.
+
+    EventUpdateRequest:
+      type: object
+      properties:
+        title: { type: string }
+        description: { type: string, nullable: true }
+        date: { type: string, format: date-time }
+        status: { type: string, enum: [published, draft, cancelled] }
+        external_id: { type: string, nullable: true }
+
+    ScanQrRequest:
+      $ref: '#/components/schemas/QrPayload'
+
+    ScanCodeRequest:
+      type: object
+      required: [attendanceCode]
+      properties:
+        attendanceCode: { type: string, example: '1234' }
+
+    UserPublic:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        email: { type: string, format: email }
+        role: { $ref: '#/components/schemas/Role' }
+        full_name: { type: string }
+        created_at: { type: string, format: date-time }
+
+    Event:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        external_id: { type: string, nullable: true }
+        title: { type: string }
+        description: { type: string, nullable: true }
+        date: { type: string, format: date-time }
+        status: { type: string, enum: [published, draft, cancelled] }
+        is_external: { type: boolean }
+        attendance_code: { type: string, nullable: true }
+        created_by_id: { type: string, format: uuid }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    Registration:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        event_id: { type: string, format: uuid }
+        student_id: { type: string, format: uuid }
+        status: { $ref: '#/components/schemas/RegistrationStatus' }
+        registration_proof_value: { type: string, nullable: true }
+        attendance_proof_value: { type: string, nullable: true }
+        qr_code_payload_json:
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/QrPayload'
+        attendance_code: { type: string, nullable: true }
+        approved_by: { type: string, format: uuid, nullable: true }
+        approved_at: { type: string, format: date-time, nullable: true }
+        attended_marked_by: { type: string, format: uuid, nullable: true }
+        attended_at: { type: string, format: date-time, nullable: true }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    Notification:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        recipient_id: { type: string, format: uuid }
+        type: { type: string }
+        title: { type: string }
+        message: { type: string }
+        payload_json: { type: object, additionalProperties: true }
+        read: { type: boolean }
+        created_at: { type: string, format: date-time }
+
+    AuthSignupResponse:
+      allOf:
+        - $ref: '#/components/schemas/SuccessEnvelope'
+        - type: object
+          properties:
+            data: { $ref: '#/components/schemas/UserPublic' }
+
+    AuthLoginResponse:
+      allOf:
+        - $ref: '#/components/schemas/SuccessEnvelope'
+        - type: object
+          properties:
+            data:
+              type: object
+              properties:
+                token: { type: string }
+                user: { $ref: '#/components/schemas/UserPublic' }
+
+    AuthMeResponse:
+      allOf:
+        - $ref: '#/components/schemas/SuccessEnvelope'
+        - type: object
+          properties:
+            data: { $ref: '#/components/schemas/UserPublic' }
+
+    EventResponse:
+      allOf:
+        - $ref: '#/components/schemas/SuccessEnvelope'
+        - type: object
+          properties:
+            data: { $ref: '#/components/schemas/Event' }
+
+    EventListResponse:
+      allOf:
+        - $ref: '#/components/schemas/SuccessEnvelope'
+        - type: object
+          properties:
+            data:
+              type: array
+              items: { $ref: '#/components/schemas/Event' }
+
+    RegistrationResponse:
+      allOf:
+        - $ref: '#/components/schemas/SuccessEnvelope'
+        - type: object
+          properties:
+            data: { $ref: '#/components/schemas/Registration' }
+
+    RegistrationListResponse:
+      allOf:
+        - $ref: '#/components/schemas/SuccessEnvelope'
+        - type: object
+          properties:
+            data:
+              type: array
+              items: { $ref: '#/components/schemas/Registration' }
+
+    NotificationResponse:
+      allOf:
+        - $ref: '#/components/schemas/SuccessEnvelope'
+        - type: object
+          properties:
+            data: { $ref: '#/components/schemas/Notification' }
+
+    NotificationListResponse:
+      allOf:
+        - $ref: '#/components/schemas/SuccessEnvelope'
+        - type: object
+          properties:
+            data:
+              type: array
+              items: { $ref: '#/components/schemas/Notification' }
+
+    DeleteResponse:
+      allOf:
+        - $ref: '#/components/schemas/SuccessEnvelope'
+        - type: object
+          properties:
+            data:
+              type: object
+              properties:
+                deleted: { type: boolean }
+
+    ReadAllNotificationsResponse:
+      allOf:
+        - $ref: '#/components/schemas/SuccessEnvelope'
+        - type: object
+          properties:
+            data:
+              type: object
+              properties:
+                updatedCount: { type: integer }
+
+    ClearNotificationsResponse:
+      allOf:
+        - $ref: '#/components/schemas/SuccessEnvelope'
+        - type: object
+          properties:
+            data:
+              type: object
+              properties:
+                deletedCount: { type: integer }
