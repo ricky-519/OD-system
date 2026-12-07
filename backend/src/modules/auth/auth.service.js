@@ -118,7 +118,8 @@ async function login(payload) {
       id: user.id,
       email: user.email,
       role: user.role,
-      full_name: user.full_name
+      full_name: user.full_name,
+      profile_json: user.profile_json || {}
     }
   };
 }
