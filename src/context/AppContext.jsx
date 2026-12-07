@@ -574,8 +574,8 @@ export function AppProvider({ children }) {
               uid: fbUser.uid,
               email: fbUser.email,
               name: fbUser.displayName,
-              role: ROLES.STUDENT,
-              metadata: {},
+              role: fbUser.role,
+              metadata: fbUser.profile_json || {},
               allowCreate: false,
             }),
           fbUser,
@@ -1034,8 +1034,8 @@ export function AppProvider({ children }) {
               uid: fbUser.uid,
               email: fbUser.email,
               name: fbUser.displayName,
-              role: ROLES.STUDENT,
-              metadata: {},
+              role: fbUser.role,
+              metadata: fbUser.profile_json || {},
               allowCreate: false,
             }),
           fbUser,
@@ -1084,7 +1084,13 @@ export function AppProvider({ children }) {
       }
 
       try {
-        const credential = await apiSignup({ email: normalizedEmail, password });
+        const credential = await apiSignup({
+          email: normalizedEmail,
+          password,
+          name: normalizedName,
+          role: selectedRole,
+          profile: normalizedMetadata,
+        });
         const fbUser = credential.user;
         const user = await withPermissionRetry(
           () =>
