@@ -336,14 +336,32 @@ function mapApprovalFromRegistration(registration) {
   };
 }
 
-async function ensureUserProfile({ uid, email, name, role, metadata, allowCreate = true }) {
+async function ensureUserProfile({ uid, email, name, role, metadata }) {
   const normalizedEmail = normalizeEmail(email);
   const normalizedName = `${name || ''}`.trim();
   const normalizedRole = isValidRole(role) ? role : ROLES.STUDENT;
-  const normalizedMetadata = normalizeProfileMetadata(normalizedRole, metadata);
-  const profileRef = doc(db, 'userProfiles', uid);
+  const normalizedMetadata = normalizeProfileMetadata(normalizedRole, metadata || {});
 
-  const createdProfile = {
+  if (normalizedRole === ROLES.STUDENT && !hasCompleteProfileForRole({
+    role: normalizedRole,
+    ...normalizedMetadata,
+  })) {
+    const err = new Error('Student profile information is incomplete. Please contact an administrator.');
+    err.code = 'profile-incomplete';
+    throw err;
+  }
+
+  if (normalizedRole === ROLES.TEACHER && !hasCompleteProfileForRole({
+    role: normalizedRole,
+    ...normalizedMetadata,
+  })) {
+    const err = new Error('Teacher class-incharge information is missing. Please contact an administrator.');
+    err.code = 'profile-incomplete';
+    throw err;
+  }
+
+  return {
+    id: uid,
     name: normalizedName || defaultNameFromEmail(normalizedEmail),
     email: normalizedEmail,
     role: normalizedRole,
@@ -353,47 +371,6 @@ async function ensureUserProfile({ uid, email, name, role, metadata, allowCreate
     registerNumber: normalizedMetadata.registerNumber,
     classKey: normalizedMetadata.classKey,
     handledClasses: normalizedMetadata.handledClasses,
-    createdAt: serverTimestamp(),
-  };
-
-  const profileData = await runTransaction(db, async (tx) => {
-    const snapshot = await tx.get(profileRef);
-    if (snapshot.exists()) {
-      return snapshot.data();
-    }
-
-    if (!allowCreate) {
-      const err = new Error('Profile not found for this account.');
-      err.code = 'profile-not-found';
-      throw err;
-    }
-
-    tx.set(profileRef, createdProfile);
-    return createdProfile;
-  });
-
-  const resolvedRole = isValidRole(profileData?.role) ? profileData.role : ROLES.STUDENT;
-  const finalName = `${profileData?.name || createdProfile.name || ''}`.trim() || defaultNameFromEmail(normalizedEmail);
-  const finalEmail = normalizeEmail(profileData?.email || normalizedEmail);
-  const finalMetadata = normalizeProfileMetadata(resolvedRole, {
-    department: profileData?.department,
-    year: profileData?.year,
-    section: profileData?.section,
-    registerNumber: profileData?.registerNumber,
-    handledClasses: profileData?.handledClasses,
-  });
-
-  return {
-    id: uid,
-    name: finalName,
-    email: finalEmail,
-    role: resolvedRole,
-    department: finalMetadata.department,
-    year: finalMetadata.year,
-    section: finalMetadata.section,
-    registerNumber: finalMetadata.registerNumber,
-    classKey: finalMetadata.classKey,
-    handledClasses: finalMetadata.handledClasses,
   };
 }
 
