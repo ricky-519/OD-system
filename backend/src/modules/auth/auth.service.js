@@ -3,29 +3,40 @@ const jwt = require('jsonwebtoken');
 
 const ApiError = require('../../common/ApiError');
 const env = require('../../config/env');
-const { ROLE_VALUES, AUTH } = require('../../config/constants');
+const { AUTH } = require('../../config/constants');
 const usersService = require('../users/users.service');
 
+const PUBLIC_SIGNUP_ROLES = ['student', 'teacher'];
+
 function validateSignupInput(payload = {}) {
-  const { email, password, role, full_name } = payload;
+  const { email, password, role, full_name, profile = {} } = payload;
 
   if (!email || !password || !role || !full_name) {
     throw new ApiError(400, 'VALIDATION_ERROR', 'email, password, role, and full_name are required.');
   }
 
-  if (!ROLE_VALUES.includes(role)) {
-    throw new ApiError(400, 'VALIDATION_ERROR', 'role must be one of: student, teacher, admin.');
+  if (!PUBLIC_SIGNUP_ROLES.includes(role)) {
+    throw new ApiError(
+      403,
+      'ROLE_NOT_ALLOWED',
+      'Public signup is available only for student and teacher accounts. Admin accounts must be provisioned by an administrator.'
+    );
   }
 
   if (typeof password !== 'string' || password.length < 6) {
     throw new ApiError(400, 'VALIDATION_ERROR', 'password must be at least 6 characters long.');
   }
 
+  if (typeof profile !== 'object' || profile === null || Array.isArray(profile)) {
+    throw new ApiError(400, 'VALIDATION_ERROR', 'profile must be a JSON object.');
+  }
+
   return {
     email: String(email).trim().toLowerCase(),
     password,
     role,
-    fullName: String(full_name).trim()
+    fullName: String(full_name).trim(),
+    profile
   };
 }
 
@@ -51,7 +62,7 @@ function buildTokenPayload(user) {
 }
 
 async function signup(payload) {
-  const { email, password, role, fullName } = validateSignupInput(payload);
+  const { email, password, role, fullName, profile } = validateSignupInput(payload);
 
   // eslint-disable-next-line no-console
   console.log('[auth.service] signup attempt:', email);
@@ -67,7 +78,8 @@ async function signup(payload) {
     email,
     passwordHash,
     role,
-    fullName
+    fullName,
+    profile
   });
 
   return {
@@ -75,6 +87,7 @@ async function signup(payload) {
     email: createdUser.email,
     role: createdUser.role,
     full_name: createdUser.full_name,
+    profile_json: createdUser.profile_json || {},
     created_at: createdUser.created_at
   };
 }
@@ -125,7 +138,7 @@ async function getCurrentUser(authUser) {
     email: user.email,
     role: user.role,
     full_name: user.full_name,
-    profile_json: user.profile_json,
+    profile_json: user.profile_json || {},
     created_at: user.created_at
   };
 }
