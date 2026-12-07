@@ -110,7 +110,7 @@ export function toIsoDate(value) {
   return null;
 }
 
-const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'https://od-system-6uwb.onrender.com').replace(/\\/$/, '');
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'https://od-system-6uwb.onrender.com').replace(/\/$/, '');
 const TOKEN_KEY = 'smartod_access_token';
 
 async function authRequest(path, payload, token) {
