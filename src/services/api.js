@@ -1,4 +1,4 @@
-// Placeholder API service backed by localStorage
+// Backend authentication with legacy local data adapter during phased migration
 // All data is stored in localStorage with in-memory state
 
 const STORAGE_PREFIX = 'smartod_';
@@ -110,12 +110,74 @@ export function toIsoDate(value) {
   return null;
 }
 
-export async function login({ email, password }) {
-  return signInWithEmailAndPassword(email, password);
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'https://od-system-6uwb.onrender.com').replace(/\\/$/, '');
+const TOKEN_KEY = 'smartod_access_token';
+
+async function authRequest(path, payload, token) {
+  let response;
+  try {
+    response = await fetch(`${API_BASE_URL}${path}`, {
+      method: payload ? 'POST' : 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      ...(payload ? { body: JSON.stringify(payload) } : {}),
+    });
+  } catch {
+    const error = new Error('Unable to reach the SmartOD server. Check your internet connection and try again.');
+    error.code = 'network-error';
+    throw error;
+  }
+
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok || result.success === false) {
+    const error = new Error(result?.error?.message || 'The request could not be completed.');
+    error.code = result?.error?.code || 'api-error';
+    error.status = response.status;
+    throw error;
+  }
+  return result.data;
 }
 
-export async function signup({ email, password }) {
-  return createUserWithEmailAndPassword(email, password);
+function mapBackendUser(user) {
+  if (!user) return null;
+  return {
+    uid: user.id,
+    id: user.id,
+    email: user.email,
+    displayName: user.full_name || user.name || '',
+    role: user.role,
+    profile_json: user.profile_json || {},
+  };
+}
+
+export async function login({ email, password }) {
+  const data = await authRequest('/v1/auth/login', { email, password });
+  localStorage.setItem(TOKEN_KEY, data.token);
+  const user = mapBackendUser(data.user);
+  auth.currentUser = user;
+  listeners.authState.forEach((callback) => callback(user));
+  return { user };
+}
+
+export async function signup({ email, password, name, role, profile = {} }) {
+  const data = await authRequest('/v1/auth/signup', {
+    email,
+    password,
+    role,
+    full_name: name,
+    profile,
+  });
+  // Signup is followed by login so the backend issues a JWT.
+  return login({ email, password });
+}
+
+export async function getCurrentUser() {
+  const token = localStorage.getItem(TOKEN_KEY);
+  if (!token) return null;
+  const data = await authRequest('/v1/auth/me', null, token);
+  return mapBackendUser(data);
 }
 
 export async function getEvents() {
@@ -305,34 +367,32 @@ export async function signInWithEmailAndPassword(email, password) {
 
 export async function signOut() {
   auth.currentUser = null;
+  localStorage.removeItem(TOKEN_KEY);
   localStorage.removeItem(AUTH_USER_KEY);
-  // Notify auth listeners
-  listeners.authState.forEach(cb => cb(null));
+  listeners.authState.forEach((callback) => callback(null));
 }
 
-export function onAuthStateChanged(auth, callback) {
-  // Check if user exists in localStorage
-  const stored = localStorage.getItem(AUTH_USER_KEY);
-  if (stored) {
-    try {
-      auth.currentUser = JSON.parse(stored);
-      callback(auth.currentUser);
-    } catch {
-      callback(null);
-    }
-  } else {
-    callback(null);
-  }
-
-  // Add listener for future changes
+export function onAuthStateChanged(authInstance, callback) {
+  let active = true;
   listeners.authState.push(callback);
 
-  // Return unsubscribe function
+  void getCurrentUser()
+    .then((user) => {
+      if (!active) return;
+      auth.currentUser = user;
+      callback(user);
+    })
+    .catch(() => {
+      if (!active) return;
+      localStorage.removeItem(TOKEN_KEY);
+      auth.currentUser = null;
+      callback(null);
+    });
+
   return () => {
-    const idx = listeners.authState.indexOf(callback);
-    if (idx > -1) {
-      listeners.authState.splice(idx, 1);
-    }
+    active = false;
+    const index = listeners.authState.indexOf(callback);
+    if (index >= 0) listeners.authState.splice(index, 1);
   };
 }
 
