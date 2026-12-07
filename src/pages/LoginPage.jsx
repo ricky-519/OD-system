@@ -8,7 +8,6 @@ import { getDashboardPathByRole, ROLES } from '../utils/roles';
 const roleOptions = [
   { label: 'Student', value: ROLES.STUDENT },
   { label: 'Teacher', value: ROLES.TEACHER },
-  { label: 'Club Admin', value: ROLES.ADMIN },
 ];
 
 export default function LoginPage() {
