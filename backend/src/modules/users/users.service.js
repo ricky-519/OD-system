@@ -52,14 +52,14 @@ async function createUser(payload) {
     password_hash: payload.passwordHash,
     role: payload.role,
     full_name: payload.fullName,
-    created_at: new Date().toISOString(),
-    profile_json: {}
+    profile_json: payload.profile && typeof payload.profile === 'object' ? payload.profile : {},
+    created_at: new Date().toISOString()
   };
 
   const { data, error } = await supabase
     .from('users')
     .insert(insertPayload)
-    .select('id, email, role, full_name, created_at')
+    .select('id, email, role, full_name, profile_json, created_at')
     .single();
 
   if (error) {
